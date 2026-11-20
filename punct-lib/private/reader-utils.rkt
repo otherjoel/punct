@@ -39,7 +39,8 @@
     (equal? c newline)))
 
 ;; Returns two values without consuming any characters from the port:
-;;  → The string comprising all characters occuring before \r or \n
+;;  → The string comprising all characters occuring before \r or \n (an invalid
+;;    UTF-8 sequence decodes as #\uFFFD, as it does when read from a port)
 ;;  → The number of characters used in the terminating linefeed: 2 for \r\n, 1 otherwise.
 (define (peek-line in [start 0])
   (define lf 10) ; \n
@@ -49,9 +50,9 @@
     (define next (peek-byte in pos))
     (cond
       [(eof-object? next) (values next 0)]
-      [(equal? next lf) (values (bytes->string/utf-8 (list->bytes (reverse line-bytes))) 1)]
+      [(equal? next lf) (values (bytes->string/utf-8 (list->bytes (reverse line-bytes)) #\uFFFD) 1)]
       [(equal? next cr)
-       (values (bytes->string/utf-8 (list->bytes (reverse line-bytes)))
+       (values (bytes->string/utf-8 (list->bytes (reverse line-bytes)) #\uFFFD)
                (if (equal? lf (peek-byte in (add1 pos))) 2 1))]
       [else (loop (cons next line-bytes) (add1 pos))])))
 
@@ -73,11 +74,12 @@
            (balk! name in (format "Not a valid-module-path: ~a" datum)))])))
 
 ;; Peeks lines on port, skipping whitespace-only lines; if it finds a line
-;; consisting solely of 2+ consecutive hyphens (with or without leading or
-;; trailing whitespace), it consumes all lines up to the next such three-hyphen
+;; consisting solely of 3+ consecutive hyphens (with or without leading or
+;; trailing whitespace), it consumes all lines up to the next such
 ;; line, parsing them as key-value pairs separated by ‘:’ and returning them as
-;; a flat list.
-(define (read-metas-block name in)
+;; a flat list. A line that is not such a pair raises exn:fail:read, unless
+;; tolerant? is true: then the line is skipped.
+(define (read-metas-block name in #:tolerant? [tolerant? #f])
   (define block-start-found?
     (let loop ([start 0])
       (define-values (line return-len) (peek-line in start))
@@ -108,14 +110,18 @@
            (read-string (car (caddr kv)) in) ; consume to just before start of value
            (cond
              [(char=? #\' (string-ref v 0))
-              (loop (cons `',k (cons (read-meta-datum name in) kvs)))]
+              (define datum (read-meta-datum name in tolerant?))
+              (loop (if (void? datum) kvs (cons `',k (cons datum kvs))))]
              [else
               (read-line in 'any)
               (loop (cons `',k (cons v kvs)))])]
+          [tolerant? (read-line in 'any) (loop kvs)]
           [else (balk! name in "Line in metas block must be of form \"key: value\"")])]))))
 
-;; Attempt to read a datum only up to the next newline
-(define (read-meta-datum name in)
+;; Attempt to read a datum only up to the next newline. When tolerant? is
+;; true, the result for a datum that cannot be read is (void), a value that
+;; the reader never produces.
+(define (read-meta-datum name in tolerant?)
   (save-portloc in)
-  (with-handlers ([exn:fail:read? (λ (e) (balk! name in (exn-message e)))])
+  (with-handlers ([exn:fail:read? (λ (e) (if tolerant? (void) (balk! name in (exn-message e))))])
     (read (open-input-string (read-line in 'any)))))

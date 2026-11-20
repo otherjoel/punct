@@ -1,6 +1,7 @@
 #lang scribble/manual
 
 @(require [for-label punct/core
+                     punct/fetch
                      racket/base])
 
 @title{Writing Punct}
@@ -71,6 +72,8 @@ datum (and which fits in one line) --- but note that code inside the value will 
 If you want to use the results of expressions in your metadata, you can use the @racket[set-meta]
 function anywhere in the document or in code contained in other modules. Within the document body
 you can also use the @racket[?] macro as shorthand for @racket[set-meta].
+
+To read a source's metadata block without compiling the source, use @racket[read-source-metas].
 
 @history[#:changed "1.2" @elem{Added ability to use datums quoted with @litchar{'} in metadata.}]
 

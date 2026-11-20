@@ -382,6 +382,54 @@ Equivalent to @racket[(get-meta doc key #f)]. Provided for compatibility.
 
 }
 
+@defproc[(read-source-metas [src path-string?])
+         (or/c (and/c hash-eq? immutable?) #f)]{
+
+Reads only the @secref["metas block"] of @racket[_src] and returns its keys and values. Nothing in
+@racket[_src] is compiled, required or evaluated, so this works for sources that would fail to
+compile, and it is much faster than @racket[get-doc] for gathering metadata from many sources.
+
+Returns @racket[#f] if the first line of @racket[_src] is not a @racketmodfont{#lang punct} line.
+Returns an empty hash table if @racket[_src] is a Punct source with no metadata block.
+
+The result differs from the @racket[document-metas] of the compiled document in these ways:
+
+@itemlist[
+
+@item{Metas set by code (with @racket[set-meta] or @racket[?]) are not included, nor is
+@racketidfont{here-path}.}
+
+@item{Quoted values are read with @racket[read-accept-reader], @racket[read-accept-lang] and
+@racket[read-accept-compiled] set to @racket[#f] and with the default readtable, so a value that
+uses @litchar{#reader} or @litchar{#lang} is skipped.}
+
+]
+
+If a key appears more than once in the block, the first value is used, as in the compiled document.
+
+This function never raises an error because of a malformed metadata block, even where compiling
+@racket[_src] would fail. Instead:
+
+@itemlist[
+
+@item{A line with no @litchar{:}, or with nothing after the @litchar{:}, is skipped.}
+
+@item{A line whose quoted value cannot be read with @racket[read] (for example, an unclosed list) is
+skipped.}
+
+@item{If the block has no closing line of hyphens, every line to the end of the file is treated as
+part of the block, so lines in the body that look like @racketvalfont{key: value} will appear in the
+result.}
+
+@item{If anything other than whitespace comes between the @racketmodfont{#lang} line and the opening
+line of hyphens, there is no metadata block, and the result is an empty hash table.}
+
+]
+
+@history[#:added "1.6"]
+
+}
+
 
 @section{Parse}
 
