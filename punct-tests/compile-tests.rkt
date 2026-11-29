@@ -86,6 +86,13 @@
   (check-exn #rx"foo: attribute values must be strings.*alt.*3"
              (λ () (body "x " '(foo ((alt 3)) "hi")))))
 
+(test-case "an element that CommonMark makes an HTML block keeps its content"
+  ;; no block attribute, at the start of a line, content that begins with a line break
+  (check-equal? (body '(foo "\n" "text" "\n") "\n\n" "after")
+                '((foo "\ntext\n") (paragraph "after")))
+  (check-equal? (body '(foo "\n" (bar "inner") "\n") "\n\n" "after")
+                '((foo "\n" (bar "inner") "\n") (paragraph "after"))))
+
 (test-case "no marker stays in a document"
   (check-equal? (body "`" '(foo "x") "`") '((paragraph (code "x"))))
   (check-equal? (body "```\n" '(foo ((id "a")) "x") "\n```\n") '((code-block ((info "")) "x\n")))

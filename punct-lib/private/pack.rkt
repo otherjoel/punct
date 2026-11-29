@@ -74,6 +74,7 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
 (define marker-close "</P1-")
 
 (define rx:only-marker #rx"^[ \t]*<(/?)P1-([0-9]+)>[ \t]*$")
+(define rx:leading-marker #rx"^[ \t]*</?P1-([0-9]+)>")
 (define rx:marker #rx"<(/?)P1-([0-9]+)>")
 
 ;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -150,6 +151,33 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
       (values (string=? (cadr m) "/") (string->number (caddr m)))
       (values #f #f)))
 
+;; An HTML block that begins with a marker but holds more than the marker: CommonMark made it an
+;; HTML block only because of the marker (an element with no block attribute, at the start of a
+;; line, whose content begins with a line break). Its text was not parsed as Markdown, but the
+;; element can still be put back together around that text.
+(define (marker-led-block? v pk)
+  (define str (and (pair? v) (eq? (car v) 'html-block) (html-string v)))
+  (define m (and str (regexp-match rx:leading-marker str)))
+  (and m (known-marker? (cadr m) pk)))
+
+;; "<P1-0>\ntext\n</P1-0>" → '((html "<P1-0>") "\ntext\n" (html "</P1-0>"))
+(define (split-at-markers str pk)
+  (define positions
+    (for/list ([p (in-list (regexp-match-positions* rx:marker str #:match-select values))]
+               #:when (known-marker? (substring str (car (caddr p)) (cdr (caddr p))) pk))
+      (car p)))
+  (let loop ([start 0] [positions positions])
+    (cond
+      [(null? positions)
+       (if (< start (string-length str)) (list (substring str start)) '())]
+      [else
+       (define from (caar positions))
+       (define to (cdar positions))
+       (define more (cons (list 'html (substring str from to)) (loop to (cdr positions))))
+       (if (< start from)
+           (cons (substring str start from) more)
+           more)])))
+
 (define root-block-attr (list punct-block-attr punct-block-multi))
 
 (define (assemble-sexpr n elems pk)
@@ -196,7 +224,9 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
        (define-values (closer? n) (marker-of v pk))
        (cond
          [(not n)
-          (loop (cdr remain) (cons (reassemble-sexprs v pk) accum) open)]
+          (if (marker-led-block? v pk)
+              (loop (append (split-at-markers (cadr v) pk) (cdr remain)) accum open)
+              (loop (cdr remain) (cons (reassemble-sexprs v pk) accum) open))]
          [(not closer?)
           (set-packing-openers! pk (add1 (packing-openers pk)))
           (loop (cdr remain) '() (cons (cons n accum) open))]
