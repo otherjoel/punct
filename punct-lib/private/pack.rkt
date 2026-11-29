@@ -122,11 +122,19 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
   (pack! v out pk)
   (get-output-string out))
 
-;; Convert a list of values to one flat string and the packing needed to reassemble it
+;; Convert a list of values to one flat string and the packing needed to reassemble it.
+;;
+;; The string always ends with a line break. In CommonMark the end of the text ends the last line
+;; in any case, so this changes nothing, but commonmark-lib raises an exception for an indented
+;; code block followed by a last line of only spaces that has no line break ("    x\n  ").
 (define (flatpack-all vs)
   (define out (open-output-string))
   (define pk (make-packing))
   (for ([v (in-list vs)]) (pack! v out pk))
+  (define end (file-position out))
+  (unless (or (zero? end)
+              (eqv? (bytes-ref (get-output-bytes out #f (sub1 end) end) 0) 10))
+    (write-string "\n" out))
   (values (get-output-string out) pk))
 
 ;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

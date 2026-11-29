@@ -125,6 +125,13 @@
   (check-equal? (body "start " '(a "one\n\ntwo") " end")
                 '((paragraph "start " (a "one")) (paragraph "two" " end"))))
 
+(test-case "text that ends in a line of spaces after an indented code block"
+  ;; commonmark-lib raises an exception for this text when it has no last line break
+  (check-equal? (body "    x\n    ") '((code-block ((info "")) "x\n")))
+  (check-equal? (body "a\n\n    x\n  ") '((paragraph "a") (code-block ((info "")) "x\n")))
+  (check-equal? (body "") '())
+  (check-equal? (body "x") '((paragraph "x"))))
+
 (test-case "#:extract-inline?"
   (check-equal? (parse-markup-elements (hasheq) '("hello *world*"))
                 '(@ "hello " (italic "world")))
