@@ -4,12 +4,16 @@
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
 ;; Main module expander for #lang punct
+;;
+;; Every Punct source depends on this module, and on each module it requires, at compile time:
+;; all of them are visited again for every source that is compiled. See the note in
+;; doc-runtime.rkt before adding a dependency here.
 
 (require (for-syntax racket/base
                      syntax/kerncase
                      "constants.rkt")
          "../core.rkt"
-         "../parse.rkt"
+         "constants.rkt"
          "doc-runtime.rkt")
 
 (provide punct-debug

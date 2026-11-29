@@ -4,9 +4,16 @@
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
 ;; Run-time support for the module that a Punct source expands to (see main.rkt).
+;;
+;; The parser is loaded with lazy-require, at the time the first source is evaluated. If this
+;; module required it directly, then commonmark, racket/class and the rest of the parser's
+;; dependencies would be visited again for every source that is compiled, which more than
+;; doubles the time to compile a source.
 
 (require "../core.rkt"
-         "../parse.rkt")
+         racket/lazy-require)
+
+(lazy-require ["../parse.rkt" (parse-markup-elements)])
 
 (provide begin-doc!
          finish-doc)
