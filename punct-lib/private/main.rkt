@@ -9,7 +9,8 @@
                      syntax/kerncase
                      "constants.rkt")
          "../core.rkt"
-         "../parse.rkt")
+         "../parse.rkt"
+         "doc-runtime.rkt")
 
 (provide punct-debug
          (except-out (all-from-out racket/base) #%module-begin)
@@ -35,7 +36,7 @@
           (define metas (hasheq meta-kv ...))
           ; current-metas might have a value before running this module! It is set here, in a
           ; definition, because the definitions in the body are evaluated before its expressions.
-          (define previous-metas (begin0 (current-metas) (current-metas metas)))
+          (define previous-metas (begin-doc! metas))
           (doc-body (doc metas previous-metas) . body)))]
     [(_ . forms)
      #'(#%module-begin . forms)]))
@@ -134,14 +135,8 @@
           (with-syntax ([(expr ...) (map syntax-local-introduce (reverse (exprs+strs)))])
             #'(begin
                 (provide doc)
-                (define doc
-                  (let ([elements (list expr ...)])
-                    (begin0 (parse-markup-elements (current-metas)
-                                                   elements
-                                                   #:extract-inline? #f
-                                                   #:parse-footnotes? #t)
-                            (set! metas (current-metas))
-                            (current-metas previous-metas))))))]
+                (define doc (finish-doc previous-metas (λ () (list expr ...))))
+                (set! metas (document-metas doc))))]
          [(string? (syntax-e (car forms)))
           (loop (cdr forms) exprs (cons (car forms) strs))]
          [else

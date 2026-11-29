@@ -235,6 +235,12 @@
     (check-equal? (document-body (get-doc src)) '((paragraph "A x B")))
     (check-equal? ((dynamic-require macros 'runs)) 1)))
 
+(test-case "an error in a source does not leave its metas current"
+  (with-sources (dir)
+    (define src (write-source dir "error.rkt" "#lang punct" "before •(error \"boom\") after"))
+    (check-exn #rx"boom" (λ () (get-doc src)))
+    (check-false (current-metas))))
+
 (test-case "a source that loads another source"
   (with-sources (dir)
     (write-source dir "inner.rkt" "#lang punct" "---" "title: Inner" "---" "•(? shared 'inner)" "Inner body")
