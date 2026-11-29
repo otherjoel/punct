@@ -33,6 +33,13 @@
        (not (null? (cdr v)))
        (null? (cddr v))))
 
+;; A list of attributes; the empty list is one
+(define (attrs? v)
+  (cond
+    [(null? v) #t]
+    [(pair? v) (and (attr? (car v)) (attrs? (cdr v)))]
+    [else #f]))
+
 (define (ref-attr attrs key [default #f])
   (match (assq key attrs)
     [(list _ val) val]

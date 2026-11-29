@@ -92,6 +92,20 @@
   (check-equal? (body "a <P1-7>b</P1-7> " '(foo "c"))
                 '((paragraph "a " (html "<P1-7>") "b" (html "</P1-7>") " " (foo "c")))))
 
+(test-case "elements that CommonMark separates from their closing markers"
+  ;; the heading ends at the line break: both elements end with it, the inner one inside the outer
+  (check-equal? (body "# " '(a (b "x\ny")))
+                '((heading ((level "1")) (a (b "x"))) (paragraph "y")))
+  ;; the emphasis takes the closing marker of b: b ends where a ends
+  (check-equal? (body '(a (b "x *y") " z*"))
+                '((paragraph (a (b "x " (italic "y" " z"))))))
+  ;; the emphasis takes the opening marker of b: its closing marker is dropped
+  (check-equal? (body '(a "*" (b "x*") " z"))
+                '((paragraph (a (italic (b "x")) " z"))))
+  ;; a blank line in an element with no block attribute
+  (check-equal? (body "start " '(a "one\n\ntwo") " end")
+                '((paragraph "start " (a "one")) (paragraph "two" " end"))))
+
 (test-case "#:extract-inline?"
   (check-equal? (parse-markup-elements (hasheq) '("hello *world*"))
                 '(@ "hello " (italic "world")))

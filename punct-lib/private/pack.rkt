@@ -169,59 +169,49 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
       (cons tag new-elems)
       (list* tag new-attrs new-elems)))
 
-(define (push/first v lst) (cons (cons v (car lst)) (cdr lst)))
-(define (push/rest v lst) (cons (cons v (cadr lst)) (cddr lst)))
+;; Performs Step 4 above on a list of sibling values: the markers found among them delimit the
+;; elements. `accum` holds the finished siblings at the current depth, last first. Each frame of
+;; `open` is an element whose closing marker has not been reached: its number, and the `accum` of
+;; the depth that contains it.
+;;
+;; CommonMark does not always keep an opening marker and its closing marker as siblings (a blank
+;; line or the end of an emphasis can come between them, for example). An element with no closing
+;; marker among the siblings ends with the last of them. A closing marker with no opening marker
+;; among the siblings is dropped.
+(define (reassemble-siblings vs pk)
+  (define (close-innermost accum open)
+    (cons (assemble-sexpr (caar open) (reverse accum) pk) (cdar open)))
+  (let loop ([remain vs] [accum '()] [open '()])
+    (cond
+      [(null? remain)
+       (if (null? open)
+           (reverse accum)
+           (loop remain (close-innermost accum open) (cdr open)))]
+      [else
+       (define v (car remain))
+       (define-values (closer? n) (marker-of v pk))
+       (cond
+         [(not n)
+          (loop (cdr remain) (cons (reassemble-sexprs v pk) accum) open)]
+         [(not closer?)
+          (loop (cdr remain) '() (cons (cons n accum) open))]
+         [(not (assv n open))
+          (loop (cdr remain) accum open)]
+         [(eqv? n (caar open))
+          (loop (cdr remain) (close-innermost accum open) (cdr open))]
+         [else
+          ;; an element that was opened after this one has no closing marker here: end it first
+          (loop remain (close-innermost accum open) (cdr open))])])))
 
-;; Performs Step 4 above: reassembling s-expressions within nested lists by
-;; using html and html-block elements as delimiters.
+;; Reassembles the elements inside v, which is a value from the CommonMark parse pass: an element,
+;; a list of sibling values, or something else (returned as it is).
 (define (reassemble-sexprs v pk)
   (cond
-    [(not (list? v)) v]
-    [else
-     (let loop ([accum '()]
-                [remain v]
-                [tag-stack '()]
-                [nested-tag-stacks '()])
-       (cond
-         [(null? remain)
-          (if (null? tag-stack)
-              (reverse accum)
-              (loop (cons (assemble-sexpr (car tag-stack) (reverse (car nested-tag-stacks)) pk) accum)
-                    remain
-                    (cdr tag-stack)
-                    (cdr nested-tag-stacks)))]
-         [else
-          (define-values (closer? n) (marker-of (car remain) pk))
-          (cond
-            ; next elem is a closing marker and matches current tag
-            [(and n closer? (pair? tag-stack) (eqv? n (car tag-stack)))
-             (define closed-lst (assemble-sexpr n (reverse (car nested-tag-stacks)) pk))
-             (define nested? (not (null? (cdr tag-stack))))
-             (loop (if nested? accum (cons closed-lst accum))
-                   (cdr remain)
-                   (cdr tag-stack)
-                   (if nested? (push/rest closed-lst nested-tag-stacks) nested-tag-stacks))]
-
-            ; next elem is an opening marker → start a new list
-            [(and n (not closer?))
-             (loop accum
-                   (cdr remain)
-                   (cons n tag-stack)
-                   (cons '() nested-tag-stacks))]
-
-            ; next elem is a closing marker that had no opener (= no-op)
-            [n (loop accum (cdr remain) tag-stack nested-tag-stacks)]
-
-            ; next elem is a non-marker value and we are inside a tag
-            [(not (null? tag-stack))
-             (loop accum
-                   (cdr remain)
-                   tag-stack
-                   (push/first (reassemble-sexprs (car remain) pk) nested-tag-stacks))]
-
-            ; next elem is a non-marker value and we aren’t in a tag
-            [else
-             (loop (cons (reassemble-sexprs (car remain) pk) accum)
-                   (cdr remain)
-                   tag-stack
-                   nested-tag-stacks)])]))]))
+    [(not (pair? v)) v]
+    [(symbol? (car v))
+     (define rest (cdr v))
+     (if (and (pair? rest) (attrs? (car rest)))
+         (list* (car v) (car rest) (reassemble-siblings (cdr rest) pk))
+         (cons (car v) (reassemble-siblings rest pk)))]
+    [(list? v) (reassemble-siblings v pk)]
+    [else v]))
