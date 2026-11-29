@@ -15,10 +15,17 @@
          (except-out (all-from-out racket/base) #%module-begin)
          (rename-out [*module-begin #%module-begin]))
 
+;; The reader gives the body of a source as
+;;
+;;   #:punct-source (meta-key meta-value ...) (module-path ...) form ...
+;;
+;; where each form is a string or an expression. Any other body is that of a submodule which was
+;; written inside a source with module+ or (module* name #f ...): it is an ordinary module body.
 (define-syntax (*module-begin stx)
   (define prev-metas-id (gensym))
   (syntax-case stx ()
-    [(_ INIT-METAS MODULES EXPRS ...)
+    [(_ MARKER INIT-METAS MODULES EXPRS ...)
+     (eq? (syntax-e #'MARKER) punct-source-marker)
      (with-syntax ([DOC punct-doc-id]
                    [METAS (datum->syntax stx punct-metas-id)]
                    [(METAS-KVS ...) (datum->syntax stx #'INIT-METAS)]
@@ -39,4 +46,6 @@
           ; current-metas might have a value before running this module! It is set here, in a
           ; definition, because the definitions in the body are evaluated before its expressions.
           (define PREV-METAS (begin0 (current-metas) (current-metas METAS)))
-          EXPRS ...))]))
+          EXPRS ...))]
+    [(_ . FORMS)
+     #'(#%module-begin . FORMS)]))

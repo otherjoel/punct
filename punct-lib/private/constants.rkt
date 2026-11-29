@@ -16,3 +16,6 @@
 (define block-attr    'block)
 (define block-multi   "root")
 (define block-single  "single")
+
+;; The first form in the body of the module that the reader produces for a source
+(define source-marker '#:punct-source)

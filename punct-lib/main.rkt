@@ -31,6 +31,7 @@
            (require punct/private/configure-runtime)
            (current-top-path #,source-path))
          (module _punct-main punct/private/main
+           #,punct-source-marker
            #,meta-kvs
            #,extra-modules
            #,@exprs)

@@ -67,6 +67,15 @@
   (display-lines-to-file lines path #:exists 'truncate)
   path)
 
+(test-case "module+ in a source"
+  (with-sources (dir)
+    (define src
+      (write-source dir "modplus.rkt"
+                    "#lang punct"
+                    "Body"
+                    "•(module+ test (provide in-test) (define in-test \"ok\"))"))
+    (check-equal? (document-body (get-doc src)) '((paragraph "Body")))))
+
 (test-case "definitions in a source can use its metas"
   (with-sources (dir)
     (define src
