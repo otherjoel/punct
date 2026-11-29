@@ -44,13 +44,14 @@ after rendering a single document.
 
 (define cm/punct-render%
   (class abstract-render%
-    (init metas)
+    (init metas packing)
     (define my-metas metas)
+    (define my-packing packing)
     (define/override (render-document)
       (define-values [body footnotes] (super render-document))
       (document my-metas
-                (decode-single-blocks (reassemble-sexprs body))
-                (decode-single-blocks (reassemble-sexprs footnotes))))
+                (decode-single-blocks (reassemble-sexprs body my-packing))
+                (decode-single-blocks (reassemble-sexprs footnotes my-packing))))
     (define/override (render-thematic-break)
       '(thematic-break))
     (define/override (render-heading content level)
@@ -86,9 +87,10 @@ after rendering a single document.
       `(footnote-definition ([label ,label] [ref-count ,(~a ref-count)]) ,@blocks))
     (super-new)))
 
-(define (string->punct-doc str metas #:who [who 'string->punct-doc])
+(define (string->punct-doc str metas packing #:who [who 'string->punct-doc])
   (define intermediate-doc (string->document str))
-  (send (new cm/punct-render% [metas metas] [doc intermediate-doc] [who who]) render-document))
+  (send (new cm/punct-render% [metas metas] [packing packing] [doc intermediate-doc] [who who])
+        render-document))
 
 
 ;; Processes a list of elements into an punct document struct. If
@@ -98,12 +100,10 @@ after rendering a single document.
 (define (parse-markup-elements metas elems
                                #:extract-inline? [extract-inline? #t]
                                #:parse-footnotes? [parse-fn? #f])
+  (define-values (str packing) (flatpack-all (splice elems)))
   (define doc
     (parameterize ([current-parse-footnotes? parse-fn?])
-      (~> (splice elems)
-          (map flatpack _)
-          (apply string-append _)
-          (string->punct-doc metas #:who 'parse-markup-elements))))
+      (string->punct-doc str metas packing #:who 'parse-markup-elements)))
   (define body (document-body doc))
   (if (and extract-inline?
            (null? (document-footnotes doc))

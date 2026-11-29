@@ -20,6 +20,78 @@
 
 (define (body . elems) (document-body (apply parse elems)))
 
+(test-case "a tag can be any symbol"
+  (check-equal? (body '(my_tag "hi")) '((paragraph (my_tag "hi"))))
+  (check-equal? (body '(foo.bar "hi")) '((paragraph (foo.bar "hi"))))
+  (check-equal? (body '(café "hi")) '((paragraph (café "hi"))))
+  (check-equal? (body '(svg:rect "hi")) '((paragraph (svg:rect "hi"))))
+  (check-equal? (body '(|two words| "hi")) '((paragraph (|two words| "hi")))))
+
+(test-case "an attribute name can be any symbol"
+  (check-equal? (body "x " '(foo ((hidden? "yes") (data_x "1")) "hi"))
+                '((paragraph "x " (foo ((hidden? "yes") (data_x "1")) "hi")))))
+
+(test-case "attribute values come back exactly as given"
+  (for ([val (in-list '("a b" "a\rb" "a\r\nb" "line 1\nline 2" "para 1\n\npara 2" "  pad  "
+                        "a \"q\" & <b> 'c' > d" "&amp;" "a\tb" "" "<P1-0>" "*not emphasis*"))])
+    (check-equal? (body "x " `(foo ((alt ,val)) "hi"))
+                  `((paragraph "x " (foo ((alt ,val)) "hi")))
+                  (format "inline element, value ~s" val))
+    (check-equal? (body `(foo ((block "root") (alt ,val)) "hi") "\n\nafter")
+                  `((foo ((alt ,val)) "hi") (paragraph "after"))
+                  (format "root block, value ~s" val))))
+
+(test-case "attributes keep their order"
+  (check-equal? (body '(photo ((source "a.png") (block "single") (alt "A") (width "wide"))))
+                '((photo ((source "a.png") (alt "A") (width "wide")))))
+  (check-equal? (body '(box ((title "T") (block "root") (class "c")) "x"))
+                '((box ((title "T") (class "c")) "x")))
+  (check-equal? (body "x " '(foo ((class "b") (id "i") (class "a"))))
+                '((paragraph "x " (foo ((class "b") (id "i") (class "a")))))
+                "two attributes with the same name"))
+
+(test-case "block attributes"
+  (check-equal? (body '(box ((block "root")) "one\n\ntwo") "\n\nafter")
+                '((box (paragraph "one") (paragraph "two")) (paragraph "after")))
+  (check-equal? (body '(box ((block "root")) "only"))
+                '((box "only"))
+                "a single paragraph in a block element is shucked")
+  (check-equal? (body "> quote\n\n" '(fig ((block "single") (id "f")) "caption") "\n\nafter")
+                '((blockquote (paragraph "quote")) (fig ((id "f")) "caption") (paragraph "after")))
+  (check-equal? (body "see " '(fig ((block "single")) "caption"))
+                '((paragraph "see " (fig ((block "single")) "caption")))
+                "a single-type block that is not alone in its paragraph stays in it")
+  (check-equal? (body '(box ((block "root")) (fig ((block "single")) "caption")))
+                '((box (fig ((block "single")) "caption")))))
+
+(test-case "Markdown inside and around elements"
+  (check-equal? (body "x " '(foo "*em* and [link](http://x)") " y")
+                '((paragraph "x "
+                             (foo (italic "em") " and " (link ((dest "http://x") (title "")) "link"))
+                             " y")))
+  (check-equal? (body "*a " '(foo "b") " c*")
+                '((paragraph (italic "a " (foo "b") " c"))))
+  (check-equal? (body "a[^1]\n\n[^1]: note " '(foo "x"))
+                '((paragraph "a" (footnote-reference ((label "1") (defn-num "1") (ref-num "1"))))))
+  (check-equal? (document-footnotes (parse "a[^1]\n\n[^1]: note " '(foo "x")))
+                '((footnote-definition ((label "1") (ref-count "1")) (paragraph "note " (foo "x"))))))
+
+(test-case "values that are not elements become text"
+  (check-equal? (body '(foo 1 2.5 #t sym) " " (void) '() '(1 2) #\c)
+                '((paragraph (foo "12.5#tsym") " '(1 2)c")))
+  (check-equal? (body "A " '(@ "one " (em "two") " three") " B")
+                '((paragraph "A one " (em "two") " three B"))))
+
+(test-case "attribute values must be strings"
+  (check-exn #rx"foo: attribute values must be strings.*alt.*3"
+             (λ () (body "x " '(foo ((alt 3)) "hi")))))
+
+(test-case "HTML in the source that looks like a marker is not one"
+  (check-equal? (body "a <P1-0>b</P1-0> c")
+                '((paragraph "a " (html "<P1-0>") "b" (html "</P1-0>") " c")))
+  (check-equal? (body "a <P1-7>b</P1-7> " '(foo "c"))
+                '((paragraph "a " (html "<P1-7>") "b" (html "</P1-7>") " " (foo "c")))))
+
 (test-case "#:extract-inline?"
   (check-equal? (parse-markup-elements (hasheq) '("hello *world*"))
                 '(@ "hello " (italic "world")))

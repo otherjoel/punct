@@ -187,6 +187,9 @@ pairs that appears as the second item in the list. Each key is a symbol and each
 if a value is not a string, Punct raises an error when it evaluates the document. See
 @secref["element-structure"] for functions that work with elements and their attributes.
 
+A tag or an attribute name can be any symbol, and an attribute value can be any string. In the
+document, the attributes of a custom element are in the order that your code gave them.
+
 Here is an example of a function that produces a custom @tt{abbreviation} element with a @tt{term}
 attribute:
 
