@@ -234,3 +234,24 @@
     (define doc (get-doc path))
     (check-equal? (document-body doc) '((paragraph "Line one\nline two")))
     (check-equal? (hash-remove (document-metas doc) 'here-path) (hasheq 'title "CRLF" 'draft? #t))))
+
+(test-case "the time to expand a source is in proportion to its length"
+  ;; This source once took about 30 seconds to expand, and a source of half the length took a
+  ;; quarter of that: the time grew with the square of the number of expressions and of the
+  ;; number of definitions. It now takes about a quarter of a second. The limit is far above
+  ;; that so that a slow computer does not fail the test.
+  (with-sources (dir)
+    (define src
+      (apply write-source dir "long.rkt"
+             "#lang punct"
+             "•(define-element em2)"
+             (for/list ([i (in-range 2000)])
+               (format "Paragraph ~a has *emphasis* and •em2{custom ~a} text\nwith •em2[#:class \"x\"]{more} words.\n\n•(define v~a ~a)\n"
+                       i i i i))))
+    (define stx
+      (parameterize ([read-accept-reader #t] [read-accept-lang #t])
+        (call-with-input-file src (λ (in) (port-count-lines! in) (read-syntax src in)))))
+    (define start (current-inexact-milliseconds))
+    (parameterize ([current-namespace (make-base-namespace)])
+      (void (expand stx)))
+    (check-true (< (- (current-inexact-milliseconds) start) 10000))))
