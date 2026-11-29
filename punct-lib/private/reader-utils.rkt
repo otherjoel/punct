@@ -58,20 +58,23 @@
 
 ;; Returns a list of all syntax objects on the port that occur before
 ;; the next newline/EOF. If any datum is not a valid module path, raises an
-;; exn:fail:read exception.
+;; exn:fail:read exception. A `;` comment ends the list; it is consumed with
+;; its line, so that the reader does not take the next line for module paths.
 (define (read-line-modpaths name in)
   (let loop ([vs '()] [start 0])
     (define next-char (peek-char in start))
     (cond
-      [(char-newline? next-char) (reverse vs)]
       [(eof-object? next-char) (reverse vs)]
-      [(char-whitespace? next-char) (loop vs (add1 start))]
+      [(char-newline? next-char) (reverse vs)]
+      [(char=? next-char #\;) (read-line in 'any) (reverse vs)]
+      [(char-whitespace? next-char) (loop vs (+ start (char-utf-8-length next-char)))]
       [else
        (save-portloc in)
        (define datum (read-syntax name in))
-       (if (module-path? (syntax->datum datum))
-           (loop (cons datum vs) 0)
-           (balk! name in (format "Not a valid-module-path: ~a" datum)))])))
+       (cond
+         [(eof-object? datum) (reverse vs)]
+         [(module-path? (syntax->datum datum)) (loop (cons datum vs) 0)]
+         [else (balk! name in (format "Not a valid-module-path: ~a" datum))])])))
 
 ;; Peeks lines on port, skipping whitespace-only lines; if it finds a line
 ;; consisting solely of 3+ consecutive hyphens (with or without leading or
