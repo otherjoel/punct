@@ -121,3 +121,135 @@
 (define (plain . body) (doc->plaintext (document (hasheq) body '()) 72))
 (check-regexp-match #rx"^ \\* c" (plain '(itemization ((style "tight") (start "")) (item "c"))))
 (check-regexp-match #rx"^1\\. a" (plain '(itemization ((style "tight") (start "1")) (item "a"))))
+
+(check-equal? (plain '(blockquote (paragraph "First.") (paragraph "Second.")))
+              "  > First.\n  >\n  > Second.\n\n"
+              "paragraphs in a block quote stay apart")
+(check-equal? (plain '(blockquote (paragraph "Only."))) "  > Only.\n\n")
+(check-equal? (plain '(blockquote
+                       (paragraph "123456789 123456789 123456789 123456789 123456789 123456789 "
+                                  "123456789")
+                       (paragraph "End.")))
+              (string-append "  > 123456789 123456789 123456789 123456789 123456789\n"
+                             "  > 123456789 123456789\n"
+                             "  >\n"
+                             "  > End.\n\n")
+              "each paragraph in a block quote is wrapped on its own")
+(check-equal? (plain '(paragraph "Before.") '(blockquote (paragraph "Quoted.")) '(paragraph "After."))
+              "Before.\n\n  > Quoted.\n\nAfter.\n\n")
+
+(check-equal? (plain '(blockquote (paragraph "Outer.")
+                                  (blockquote (paragraph "Inner one.") (paragraph "Inner two."))
+                                  (paragraph "Outer again.")))
+              (string-append "  > Outer.\n"
+                             "  >\n"
+                             "  > > Inner one.\n"
+                             "  > >\n"
+                             "  > > Inner two.\n"
+                             "  >\n"
+                             "  > Outer again.\n\n")
+              "nested block quotes")
+(check-equal? (plain '(blockquote (blockquote (blockquote (paragraph "Deep.")))))
+              "  > > > Deep.\n\n")
+(check-equal? (plain '(blockquote
+                       (blockquote
+                        (paragraph "123456789 123456789 123456789 123456789 123456789 12 "
+                                   "123456789"))))
+              (string-append "  > > 123456789 123456789 123456789 123456789 123456789 12\n"
+                             "  > > 123456789\n\n")
+              "nested block quotes have the same right margin as the outer block quote")
+(check-equal? (plain '(blockquote (paragraph "Code:")
+                                  (code-block ((info "")) "line 1\n  line 2\n\nline 4\n")
+                                  (paragraph "End.")))
+              (string-append "  > Code:\n"
+                             "  >\n"
+                             "  >     line 1\n"
+                             "  >       line 2\n"
+                             "  >\n"
+                             "  >     line 4\n"
+                             "  >\n"
+                             "  > End.\n\n")
+              "code block in a block quote")
+(check-equal? (plain '(blockquote
+                       (itemization ((style "tight") (start ""))
+                                    (item "one")
+                                    (item "123456789 123456789 123456789 123456789 123456789 "
+                                          "123456789"))
+                       (itemization ((style "tight") (start "1")) (item "first"))))
+              (string-append "  >  * one\n"
+                             "  >\n"
+                             "  >  * 123456789 123456789 123456789 123456789 123456789\n"
+                             "  >    123456789\n"
+                             "  >\n"
+                             "  > 1. first\n\n")
+              "lists in a block quote")
+(check-equal? (plain '(blockquote (heading ((level "2")) "Title") (thematic-break) (paragraph "Text.")))
+              (string-append "  > Title\n"
+                             "  > -----\n"
+                             "  >\n"
+                             "  > --------------------\n"
+                             "  >\n"
+                             "  > Text.\n\n")
+              "heading and thematic break in a block quote")
+(check-equal? (plain '(blockquote (aside (paragraph "Custom."))))
+              "  > [aside] Custom.\n\n"
+              "custom element that contains a block, in a block quote")
+
+(check-equal? (plain '(itemization ((style "loose") (start ""))
+                                   (item (paragraph "One.") (paragraph "Two."))
+                                   (item (paragraph "Three."))))
+              (string-append " * One.\n"
+                             "\n"
+                             "   Two.\n"
+                             "\n"
+                             " * Three.\n\n")
+              "paragraphs in a list item stay apart")
+(check-equal? (plain '(itemization ((style "tight") (start ""))
+                                   (item "Outer"
+                                         (itemization ((style "tight") (start "1"))
+                                                      (item "Inner a")
+                                                      (item "Inner b")))))
+              (string-append " * Outer\n"
+                             "\n"
+                             "   1. Inner a\n"
+                             "\n"
+                             "   2. Inner b\n\n")
+              "nested list")
+(check-equal? (plain '(itemization ((style "loose") (start "1"))
+                                   (item (paragraph "Code:")
+                                         (code-block ((info "")) "line 1\n\nline 3\n"))
+                                   (item (paragraph "Quote:")
+                                         (blockquote (paragraph "Quoted."))
+                                         (heading ((level "2")) "Title"))))
+              (string-append "1. Code:\n"
+                             "\n"
+                             "       line 1\n"
+                             "\n"
+                             "       line 3\n"
+                             "\n"
+                             "2. Quote:\n"
+                             "\n"
+                             "     > Quoted.\n"
+                             "\n"
+                             "   Title\n"
+                             "   -----\n\n")
+              "code block, block quote and heading in a list item")
+(check-equal? (plain '(itemization ((style "tight") (start ""))
+                                   (item "123456789 123456789 123456789 123456789 123456789 "
+                                         "123456789 123456789 12")))
+              (string-append " * 123456789 123456789 123456789 123456789 123456789 123456789 123456789\n"
+                             "   12\n\n")
+              "list item lines, with the marker, are not longer than the line width")
+(check-equal? (plain '(blockquote (itemization ((style "tight") (start ""))
+                                               (item "Item" (blockquote (paragraph "Quoted."))))))
+              (string-append "  >  * Item\n"
+                             "  >\n"
+                             "  >      > Quoted.\n\n")
+              "block quote in a list item in a block quote")
+(check-equal? (plain '(itemization ((style "tight") (start "9")) (item "Nine") (item "Ten" (paragraph "More."))))
+              (string-append "9. Nine\n"
+                             "\n"
+                             "10. Ten\n"
+                             "\n"
+                             "    More.\n\n")
+              "ordered list uses its start number")
