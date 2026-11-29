@@ -446,8 +446,10 @@ through the @racketmodname[commonmark] parser, and then converting the result in
 @racket[document], reconstituting any @tech{custom elements} in the process.
 
 If @racket[#:extract-inline?] is @racket[#true], and if the parsed document contains only a single
-@tt{paragraph} element at the root level, then the elements inside the paragraph are returned as a
-list (the paragraph is "shucked"). Otherwise, the entire result is returned as a @racket[document].
+@tt{paragraph} element at the root level and no footnote definitions, then the result is a list that
+starts with the symbol @racket['|@|], followed by the elements inside the paragraph (the paragraph is
+"shucked"). When code in a Punct source returns a list of this form, the elements are spliced into
+the document in place of the list. Otherwise, the entire result is returned as a @racket[document].
 
 The @racket[#:parse-footnotes?] argument determines whether the @racketmodname[commonmark] parser
 will parse Markdown-style footnote references and definitions in @racket[_elements].
@@ -458,7 +460,8 @@ will parse Markdown-style footnote references and definitions in @racket[_elemen
   '("# Title\n\nA paragraph with *italic* text, and "
     1
     (custom "custom element")))
-(parse-markup-elements (hasheq) elems)]
+(parse-markup-elements (hasheq) elems)
+(parse-markup-elements (hasheq) '("Only *one* paragraph"))]
 
 }
 

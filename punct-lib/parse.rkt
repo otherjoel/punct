@@ -93,7 +93,8 @@ after rendering a single document.
 
 ;; Processes a list of elements into an punct document struct. If
 ;; extract-inline? is #t and the resulting doc contains only a single paragraph
-;; and no footnotes, only the inline content of the paragraph is returned.
+;; and no footnotes, only the inline content of the paragraph is returned, in
+;; a splicing element: '(@ "inline " (italic "content")).
 (define (parse-markup-elements metas elems
                                #:extract-inline? [extract-inline? #t]
                                #:parse-footnotes? [parse-fn? #f])
@@ -103,13 +104,16 @@ after rendering a single document.
           (map flatpack _)
           (apply string-append _)
           (string->punct-doc metas #:who 'parse-markup-elements))))
-  
-  (if extract-inline?
-      (match doc
-        [(document _ (list (list* paragraph content)) _) `(,punct-splicing-tag ,content)]
-        [_ doc])
+  (define body (document-body doc))
+  (if (and extract-inline?
+           (null? (document-footnotes doc))
+           (pair? body)
+           (null? (cdr body))
+           (pair? (car body))
+           (eq? (caar body) 'paragraph))
+      (cons punct-splicing-tag (cdar body))
       doc))
- 
+
 ;; '(1 (@ 2 (3 4)) 5) → '(1 2 (3 4) 5)
 (define (splice x)
   (let loop ([x x])

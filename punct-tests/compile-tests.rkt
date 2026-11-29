@@ -13,6 +13,29 @@
          rackunit)
 
 ;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+;; Elements through the parser
+
+(define (parse . elems)
+  (parse-markup-elements (hasheq) elems #:extract-inline? #f #:parse-footnotes? #t))
+
+(define (body . elems) (document-body (apply parse elems)))
+
+(test-case "#:extract-inline?"
+  (check-equal? (parse-markup-elements (hasheq) '("hello *world*"))
+                '(@ "hello " (italic "world")))
+  (check-equal? (body "Before " (parse-markup-elements (hasheq) '("hello *world*")) " after")
+                '((paragraph "Before hello " (italic "world") " after"))
+                "the result is spliced into a document")
+  (check-equal? (document-body (parse-markup-elements (hasheq) '("# Title")))
+                '((heading ((level "1")) "Title"))
+                "a block that is not a paragraph is not extracted")
+  (check-equal? (document-body (parse-markup-elements (hasheq) '("a\n\nb")))
+                '((paragraph "a") (paragraph "b")))
+  (check-true (document? (parse-markup-elements (hasheq) '("a[^1]\n\n[^1]: note") #:parse-footnotes? #t))
+              "a paragraph with footnotes is not extracted")
+  (check-true (document? (parse-markup-elements (hasheq) '()))))
+
+;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ;; The reader
 
 (define (modpaths str)
