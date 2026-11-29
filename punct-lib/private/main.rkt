@@ -3,7 +3,8 @@
 ; SPDX-License-Identifier: BlueOak-1.0.0
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
-;; Main module expander for #lang punct
+;; The module language of #lang punct: racket/base and punct/core, with a #%module-begin that
+;; makes the document. Sources get it through punct/main.rkt (see the note there).
 ;;
 ;; Every Punct source depends on this module, and on each module it requires, at compile time:
 ;; all of them are visited again for every source that is compiled. See the note in
@@ -19,6 +20,7 @@
 
 (provide punct-debug
          (except-out (all-from-out racket/base) #%module-begin)
+         (all-from-out "../core.rkt")
          (rename-out [*module-begin #%module-begin]))
 
 ;; The reader gives the body of a source as
@@ -33,13 +35,12 @@
      (eq? (syntax-e #'marker) punct-source-marker)
      (with-syntax ([doc (datum->syntax stx punct-doc-id)]
                    [metas (datum->syntax stx punct-metas-id)]
-                   [core (datum->syntax stx 'punct/core)]
                    [all-defined (datum->syntax stx '(all-defined-out))])
        #'(#%plain-module-begin
           (module configure-runtime '#%kernel
-            (#%require punct/private/configure-runtime)
+            (#%require (submod punct main-source))
             (set-main-source! (#%variable-reference)))
-          (require core extra-module ...)
+          (require extra-module ...)
           (provide all-defined)
           (define metas (hasheq meta-kv ...))
           ; current-metas might have a value before running this module! It is set here, in a

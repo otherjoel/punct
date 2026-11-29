@@ -2,7 +2,22 @@
 ; SPDX-License-Identifier: BlueOak-1.0.0
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
-;; Reader and indenter/color lexer for #lang punct
+;; The module language, reader and indenter/color lexer for #lang punct
+;;
+;; When the compilation manager compiles a module, it records each module that the new module
+;; requires, and for a dependency in a package like this one (a single collection in a directory
+;; that does not have the name of the collection) that takes about 3 ms, because it reads the
+;; package database again for each one. A Punct source thus depends on this file only: this
+;; module is its module language, and the submodules are its reader and the module that its
+;; configure-runtime submodule requires. See private/main.rkt for the module language itself.
+
+(require "private/main.rkt")
+
+(provide (all-from-out "private/main.rkt"))
+
+(module main-source racket/base
+  (require "private/configure-runtime.rkt")
+  (provide set-main-source!))
 
 (module reader racket/base
   (require "private/constants.rkt"
@@ -34,7 +49,7 @@
     (define exprs (read-punct-syntax name inport))
 
     (strip-context
-     #`(module #,(module-name source) punct/private/main
+     #`(module #,(module-name source) punct
          #,punct-source-marker
          #,meta-kvs
          #,extra-modules
