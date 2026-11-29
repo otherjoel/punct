@@ -11,7 +11,7 @@
 
 (define (get-doc src [caller 'get-doc])
   (unless (file-exists? src)
-    (raise-argument-error 'get-doc "path to existing file" src))
+    (raise-argument-error caller "path to existing file" src))
   (dynamic-require src 'doc))
 
 (define (get-meta doc k [default (λ ()
