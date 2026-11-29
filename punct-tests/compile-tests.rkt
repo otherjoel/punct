@@ -209,6 +209,32 @@
                   "the metas export has the metas that the body set")
     (check-false (current-metas) "the metas of a source are current only while it is evaluated")))
 
+(test-case "a macro must be defined before its use"
+  (with-sources (dir)
+    (define src
+      (write-source dir "macro.rkt"
+                    "#lang punct"
+                    "Early: •later-macro{y}"
+                    "•(define-syntax-rule (later-macro x) (list 'b x))"))
+    (check-exn #rx"later-macro" (λ () (get-doc src)))))
+
+(test-case "each expression in a source is expanded one time"
+  (with-sources (dir)
+    (define macros
+      (write-source dir "macros.rkt"
+                    "#lang racket/base"
+                    "(require (for-syntax racket/base))"
+                    "(provide lifted run! runs)"
+                    "(define count 0)"
+                    "(define (run!) (set! count (add1 count)) \"x\")"
+                    "(define (runs) count)"
+                    ";; an expression that the expander lifts to the module level, once for each expansion"
+                    "(define-syntax (lifted stx)"
+                    "  (syntax-local-lift-expression #'(run!)))"))
+    (define src (write-source dir "once.rkt" "#lang punct \"macros.rkt\"" "A •lifted B"))
+    (check-equal? (document-body (get-doc src)) '((paragraph "A x B")))
+    (check-equal? ((dynamic-require macros 'runs)) 1)))
+
 (test-case "a source that loads another source"
   (with-sources (dir)
     (write-source dir "inner.rkt" "#lang punct" "---" "title: Inner" "---" "•(? shared 'inner)" "Inner body")

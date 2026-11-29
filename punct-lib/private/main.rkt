@@ -86,6 +86,10 @@
 ;; grows with the square of the length of the source. That step does nothing else: the expander
 ;; expands a use of a macro until it gets a core form, so it returns to the body of the module
 ;; (where it puts lifted definitions and sees new bindings) only at a `begin`.
+;;
+;; The expansion of an expression is the form that is kept, as in scribble/doclang since 2021.
+;; Each expression is thus expanded one time. A consequence is that a macro must be defined
+;; before the first expression that uses it. A function or a variable can be defined later.
 (define-syntax (doc-body stx)
   (syntax-case stx ()
     [(_ ids . body)
@@ -160,7 +164,6 @@
             [_
              (if (string? (syntax-e expanded))
                  (loop (cdr forms) exprs (cons (syntax-local-introduce expanded) strs))
-                 ;; The form itself and not its expansion: it is expanded again with the other
-                 ;; expressions, when all the definitions of the source are known. An expression
-                 ;; can thus use a macro that is defined later in the source.
-                 (loop (cdr forms) (cons (car forms) (exprs+strs)) '()))])]))]))
+                 (loop (cdr forms)
+                       (cons (syntax-local-introduce expanded) (exprs+strs))
+                       '()))])]))]))

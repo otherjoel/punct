@@ -88,7 +88,12 @@ When evaluating a source file, Punct does things in this order:
 @item{Any inline Racket expressions are evaluated and replaced with their results. Tagged
 X-expressions are preserved in the final document structure (see @secref{custom}). Any non-string
 value other than a list, and any list beginning with something other than a symbol, is coerced into
-a string.}
+a string.
+
+Definitions, @racket[require] forms and other module-level forms are evaluated first, in the order
+in which they appear; then all the expressions are evaluated, also in order. The text of a source
+can thus use a function before the place where the source defines it. A macro is different: the
+source must define or @racket[require] it before the first place that uses it.}
 
 @item{The entire document is run through the @racketmodname[commonmark] parser, producing a
 @racket[document] which is bound to @racketidfont{doc}.}
