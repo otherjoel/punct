@@ -4,6 +4,7 @@
                      racket/string
                      syntax/parse)
          "../private/element-base.rkt"
+         "../private/element-match.rkt"
          "../doc.rkt"
          racket/class
          racket/match)

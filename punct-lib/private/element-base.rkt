@@ -3,10 +3,10 @@
 ; SPDX-License-Identifier: BlueOak-1.0.0
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
-(require (for-syntax racket/base
-                     racket/match
-                     racket/symbol)
-         racket/match)
+;; Functions on elements. Every Punct source depends on this module at compile time (through
+;; punct/core), so it requires nothing outside racket/base: each module in the dependencies of a
+;; source is visited again for every source that is compiled. The match expanders for elements are
+;; in element-match.rkt for that reason.
 
 (provide (all-defined-out))
 
@@ -27,10 +27,9 @@
        (string? (cadr v))))
 
 (define (attr-shaped? v)
-  (and (list? v)
-       (not (null? v))
+  (and (pair? v)
        (symbol? (car v))
-       (not (null? (cdr v)))
+       (pair? (cdr v))
        (null? (cddr v))))
 
 ;; A list of attributes; the empty list is one
@@ -41,9 +40,10 @@
     [else #f]))
 
 (define (ref-attr attrs key [default #f])
-  (match (assq key attrs)
-    [(list _ val) val]
-    [_ default]))
+  (define a (assq key attrs))
+  (if (and a (pair? (cdr a)) (null? (cddr a)))
+      (cadr a)
+      default))
 
 (define (set-attr attrs key val)
   (if (assq key attrs)
@@ -55,9 +55,10 @@
   (filter (λ (a) (not (eq? (car a) key))) attrs))
 
 (define (element-parts x)
-  (match x
-    [(list* tag (list (? attr? attrs) ...) kids) (values tag attrs kids)]
-    [(list* tag kids) (values tag '() kids)]))
+  (define rest (cdr x))
+  (if (and (pair? rest) (attrs? (car rest)))
+      (values (car x) (car rest) (cdr rest))
+      (values (car x) '() rest)))
 
 (define (make-element tag [attrs '()] [kids '()])
   (if (null? attrs)
@@ -100,39 +101,3 @@
 (define (attrs->hash attrs)
   (for/hasheq ([kvpair (in-list (reverse attrs))])
     (apply values kvpair)))
-
-;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-;; Match expanders
-
-(define-match-expander element
-  (λ (stx)
-    (syntax-case stx ()
-      [(_ tag-pat attrs-pat kids-pat)
-       #'(? element?
-            (app (λ (v) (call-with-values (λ () (element-parts v)) list))
-                 (list tag-pat attrs-pat kids-pat)))])))
-
-;; An element pattern that binds attributes by name, some of them optional
-;; Example:
-;;  (element* 'img (id desc?) elems)
-;; will match 'img element with just id attribute, or both id and desc attributes, but not
-;; without id.
-(define-match-expander element*
-  (λ (stx)
-    (syntax-case stx ()
-      [(_ tag-pat (attr ...) elem-pat)
-       (with-syntax ([(hash-key ...)
-                      (map maybe-optional-key (syntax->list #'(attr ...)))])
-         #'(element tag-pat (app attrs->hash (hash* hash-key ...)) elem-pat))]
-      [(_ tag-pat elem-pat)
-       #'(element tag-pat _ elem-pat)])))
-
-;; Converts identifiers into hash* match patterns
-;; id → ['id id]
-;; id? → ['id id #:default #f]
-(define-for-syntax (maybe-optional-key stx)
-  (match (symbol->immutable-string (syntax->datum stx))
-    [(regexp #rx"^(.+)\\?$" (list _ attr-str))
-     (with-syntax ([attr (datum->syntax stx (string->symbol attr-str) stx)])
-       #'['attr attr #:default #f])]
-    [_ #`['#,stx #,stx]]))

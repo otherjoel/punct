@@ -4,10 +4,16 @@
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
 ;; Core functions used by #lang punct sources
+;;
+;; Every Punct source depends on this module at compile time, so each module that it requires is
+;; visited again for every source that is compiled. Keep its dependencies small: a require of
+;; racket/match, syntax/parse or racket/contract here adds many milliseconds to the compile time
+;; of every source.
 
-(require (for-syntax racket/base racket/sequence)
+(require (for-syntax racket/base)
          "doc.rkt"
-         "element.rkt")
+         "private/element-base.rkt"
+         "private/element-function.rkt")
 
 (provide ref-attr
          default-element-function
@@ -24,13 +30,13 @@
 (define-syntax (? stx)
   (syntax-case stx ()
     [(_ . KEYSVALS)
-     (begin
-       (unless (even? (length (syntax->datum #'KEYSVALS)))
-         (raise-argument-error 'metas "equal number of keys and values" (syntax->datum #'KEYSVALS)))
+     (let ([keys+vals (syntax->list #'KEYSVALS)])
+       (unless (and keys+vals (even? (length keys+vals)))
+         (raise-syntax-error #f "expected an equal number of keys and values" stx))
        (with-syntax
            ([(KVS ...)
-             (for/list ([k/v (in-syntax #'KEYSVALS)] [i (in-naturals)])
-               (if (even? i) `',k/v k/v))])
+             (for/list ([k/v (in-list keys+vals)] [i (in-naturals)])
+               (if (even? i) #`(quote #,k/v) k/v))])
          #'(current-metas (hash-set* (current-metas) KVS ...))))]))
 
 (define (update-meta key proc default)
@@ -48,4 +54,3 @@
 
 (define (get-metas-subhash key subkey)
   (hash-ref (hash-ref (current-metas) key #hasheq()) subkey #f))
-
