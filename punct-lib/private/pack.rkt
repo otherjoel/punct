@@ -57,12 +57,15 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
 
 (provide flatpack
          flatpack-all
-         reassemble-sexprs)
+         reassemble-sexprs
+         restore-leaks)
 
 ;; elements: number → (cons tag attrs)
-(struct packing (elements))
+;; openers, closers: how many markers of each kind the reassembly has found so far. A marker that
+;; it does not find is in a string where CommonMark does not parse HTML (see restore-leaks).
+(struct packing (elements [openers #:mutable] [closers #:mutable]))
 
-(define (make-packing) (packing (make-hasheqv)))
+(define (make-packing) (packing (make-hasheqv) 0 0))
 
 ;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ;; Markers. The prefix keeps them distinct from any HTML originally present in the document.
@@ -71,6 +74,7 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
 (define marker-close "</P1-")
 
 (define rx:only-marker #rx"^[ \t]*<(/?)P1-([0-9]+)>[ \t]*$")
+(define rx:marker #rx"<(/?)P1-([0-9]+)>")
 
 ;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ;; Flatpack
@@ -194,10 +198,13 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
          [(not n)
           (loop (cdr remain) (cons (reassemble-sexprs v pk) accum) open)]
          [(not closer?)
+          (set-packing-openers! pk (add1 (packing-openers pk)))
           (loop (cdr remain) '() (cons (cons n accum) open))]
          [(not (assv n open))
+          (set-packing-closers! pk (add1 (packing-closers pk)))
           (loop (cdr remain) accum open)]
          [(eqv? n (caar open))
+          (set-packing-closers! pk (add1 (packing-closers pk)))
           (loop (cdr remain) (close-innermost accum open) (cdr open))]
          [else
           ;; an element that was opened after this one has no closing marker here: end it first
@@ -215,3 +222,59 @@ After the CommonMark parse pass produces an AST, the markers are preserved withi
          (cons (car v) (reassemble-siblings rest pk)))]
     [(list? v) (reassemble-siblings v pk)]
     [else v]))
+
+;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+;; Leaked markers
+;;
+;; CommonMark does not parse HTML everywhere. A marker inside a code span, a code block, an image
+;; description or an HTML block that the author wrote stays in the text of that string, where the
+;; reassembly does not find it. Call restore-leaks on the reassembled values so that no marker is
+;; ever part of a document. A leaked marker is replaced with an HTML tag that has the tag and
+;; attributes of its element when the string is itself HTML, and with nothing elsewhere. The
+;; text content of the element is kept in both cases.
+
+(define (leaks? pk)
+  (define count (hash-count (packing-elements pk)))
+  (not (and (= count (packing-openers pk))
+            (= count (packing-closers pk)))))
+
+(define (restore-leaks v pk)
+  (if (leaks? pk)
+      (let loop ([v v] [html? #f])
+        (cond
+          [(string? v) (if (regexp-match? rx:marker v) (replace-markers v html? pk) v)]
+          [(and (pair? v) (list? v))
+           (define in-html? (or html? (and (memq (car v) '(html html-block)) #t)))
+           (for/list ([x (in-list v)]) (loop x in-html?))]
+          [else v]))
+      v))
+
+(define (replace-markers str html? pk)
+  (regexp-replace*
+   rx:marker str
+   (λ (all slash digits)
+     (define entry (hash-ref (packing-elements pk) (string->number digits) #f))
+     (cond
+       [(not entry) all]
+       [(not html?) ""]
+       [(string=? slash "/") (string-append "</" (symbol->string (car entry)) ">")]
+       [else (open-tag (car entry) (cdr entry))]))))
+
+(define (open-tag tag attrs)
+  (define out (open-output-string))
+  (write-string "<" out)
+  (write-string (symbol->string tag) out)
+  (for ([a (in-list attrs)])
+    (write-string " " out)
+    (write-string (symbol->string (car a)) out)
+    (write-string "=\"" out)
+    (write-string (escape-attr-value (cadr a)) out)
+    (write-string "\"" out))
+  (write-string ">" out)
+  (get-output-string out))
+
+(define (escape-attr-value str)
+  (regexp-replace* #rx"[&<\"]" str
+                   (λ (c) (cond [(string=? c "&") "&amp;"]
+                                [(string=? c "<") "&lt;"]
+                                [else "&quot;"]))))

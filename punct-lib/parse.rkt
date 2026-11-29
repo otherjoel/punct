@@ -49,9 +49,13 @@ after rendering a single document.
     (define my-packing packing)
     (define/override (render-document)
       (define-values [body footnotes] (super render-document))
+      (define reassembled
+        (restore-leaks (list (reassemble-sexprs body my-packing)
+                             (reassemble-sexprs footnotes my-packing))
+                       my-packing))
       (document my-metas
-                (decode-single-blocks (reassemble-sexprs body my-packing))
-                (decode-single-blocks (reassemble-sexprs footnotes my-packing))))
+                (decode-single-blocks (car reassembled))
+                (decode-single-blocks (cadr reassembled))))
     (define/override (render-thematic-break)
       '(thematic-break))
     (define/override (render-heading content level)

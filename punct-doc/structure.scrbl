@@ -240,6 +240,11 @@ by giving it the @racket['(block "single")] attribute.
 You'll never get an error for using the wrong @racket['block] type on your custom elements; you'll
 just get unexpected results in the structure of your document.
 
+A custom element can only be part of the document where Markdown has structure. Inside a code span
+or a code block, in the description of an image, and in other places where Markdown takes the text
+literally, only the text content of the element is kept. Inside a block of HTML that you wrote in
+the source, the element becomes an HTML tag in that block.
+
 @bold{Under the hood:} The two types of blocks above correspond to two methods Punct uses to trick
 the CommonMark parser into treating custom elements as blocks. With @racket["root"]-type blocks,
 Punct inserts extra line breaks (which is what causes these blocks to "escape" out of Markdown

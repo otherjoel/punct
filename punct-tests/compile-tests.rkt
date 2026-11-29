@@ -86,6 +86,18 @@
   (check-exn #rx"foo: attribute values must be strings.*alt.*3"
              (λ () (body "x " '(foo ((alt 3)) "hi")))))
 
+(test-case "no marker stays in a document"
+  (check-equal? (body "`" '(foo "x") "`") '((paragraph (code "x"))))
+  (check-equal? (body "```\n" '(foo ((id "a")) "x") "\n```\n") '((code-block ((info "")) "x\n")))
+  (check-equal? (body "para\n\n    " '(foo "x") "\n\nafter")
+                '((paragraph "para") (code-block ((info "")) "x\n") (paragraph "after")))
+  (check-equal? (body "![a " '(foo "b") " c](src)")
+                '((paragraph (image ((src "src") (title "") (desc "a b c"))))))
+  (check-equal? (body "<div>\n" '(foo ((id "a") (title "x \"y\" & <z>")) "bar") "\n</div>")
+                '((html-block "<div>\n<foo id=\"a\" title=\"x &quot;y&quot; &amp; &lt;z>\">bar</foo>\n</div>"))
+                "in HTML that the author wrote, the element is HTML too")
+  (check-equal? (body "\\" '(foo "x")) '((paragraph "x"))))
+
 (test-case "HTML in the source that looks like a marker is not one"
   (check-equal? (body "a <P1-0>b</P1-0> c")
                 '((paragraph "a " (html "<P1-0>") "b" (html "</P1-0>") " c")))
