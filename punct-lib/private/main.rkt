@@ -36,6 +36,7 @@
           (require CORE EXTRA-MODULES ...)
           (provide ALL-DEFINED)
           (define METAS (hasheq METAS-KVS ...))
-          (define PREV-METAS (current-metas))  ; This parameter might have a value before running this module!
-          (current-metas METAS)
+          ; current-metas might have a value before running this module! It is set here, in a
+          ; definition, because the definitions in the body are evaluated before its expressions.
+          (define PREV-METAS (begin0 (current-metas) (current-metas METAS)))
           EXPRS ...))]))

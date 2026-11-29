@@ -67,6 +67,45 @@
   (display-lines-to-file lines path #:exists 'truncate)
   path)
 
+(test-case "definitions in a source can use its metas"
+  (with-sources (dir)
+    (define src
+      (write-source dir "metas.rkt"
+                    "#lang punct"
+                    "---"
+                    "title: Hello"
+                    "---"
+                    "•(define title (hash-ref (current-metas) 'title))"
+                    "•(define-values () (begin (set-meta 'from-definition 1) (values)))"
+                    "•(? author \"Me\")"
+                    "Title: •title, also •(hash-ref metas 'title)"))
+    (check-false (current-metas))
+    (define doc (get-doc src))
+    (check-equal? (document-body doc) '((paragraph "Title: Hello, also Hello")))
+    (check-equal? (hash-remove (document-metas doc) 'here-path)
+                  (hasheq 'title "Hello" 'from-definition 1 'author "Me"))
+    (check-equal? (dynamic-require src 'metas) (document-metas doc)
+                  "the metas export has the metas that the body set")
+    (check-false (current-metas) "the metas of a source are current only while it is evaluated")))
+
+(test-case "a source that loads another source"
+  (with-sources (dir)
+    (write-source dir "inner.rkt" "#lang punct" "---" "title: Inner" "---" "•(? shared 'inner)" "Inner body")
+    (define outer
+      (write-source dir "outer.rkt"
+                    "#lang punct punct/fetch"
+                    "---"
+                    "title: Outer"
+                    "---"
+                    "•(? shared 'outer)"
+                    "•(define-values (here-dir _name _dir?) (split-path (hash-ref (current-metas) 'here-path)))"
+                    "•(define inner (get-doc (build-path here-dir \"inner.rkt\")))"
+                    "Inner title: •(get-meta inner 'title). Shared: •(hash-ref (current-metas) 'shared)."))
+    (define doc (get-doc outer))
+    (check-equal? (document-body doc) '((paragraph "Inner title: Inner. Shared: outer.")))
+    (check-equal? (get-meta doc 'title) "Outer")
+    (check-false (current-metas))))
+
 (test-case "line breaks and the metas block"
   (with-sources (dir)
     (define path (build-path dir "crlf.rkt"))
