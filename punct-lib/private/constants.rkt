@@ -19,3 +19,6 @@
 
 ;; The first form in the body of the module that the reader produces for a source
 (define source-marker '#:punct-source)
+
+;; Provided to every Punct source, and by punct/parse
+(define debug (make-parameter #f))

@@ -7,22 +7,16 @@
 
 (require "doc.rkt"
          commonmark
-         (prefix-in cm: commonmark/struct)
          commonmark/private/render
          "private/constants.rkt"
          "private/pack.rkt"
          "private/element-base.rkt"
          racket/class
-         (only-in racket/format ~a)
-         racket/list
-         racket/match
-         threading)
+         racket/list)
 
 (provide punct-debug
          parse-markup-elements
          splice)
-
-(define punct-debug (make-parameter #f))
 
 ;;
 ;; ~~ Parsing functions ~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -59,7 +53,7 @@ after rendering a single document.
     (define/override (render-thematic-break)
       '(thematic-break))
     (define/override (render-heading content level)
-      `(heading ([level ,(~a level)]) ,@content))
+      `(heading ([level ,(number->string level)]) ,@content))
     (define/override (render-code-block content info)
       `(code-block ([info ,(or info "")]) ,content))
     (define/override (render-html-block content)
@@ -69,7 +63,7 @@ after rendering a single document.
     (define/override (render-blockquote blocks)
       `(blockquote ,@blocks))
     (define/override (render-itemization blockss style start-num)
-      `(itemization ([style ,(~a style)] [start ,(if start-num (~a start-num) "")])
+      `(itemization ([style ,(symbol->string style)] [start ,(if start-num (number->string start-num) "")])
                     ,@(for/list ([blocks (in-list blockss)]) `(item ,@blocks))))
     (define/override (render-line-break)
       '(line-break))
@@ -86,16 +80,17 @@ after rendering a single document.
     (define/override (render-html content)
       `(html ,content))
     (define/override (render-footnote-reference label defn-num ref-num)
-      `(footnote-reference ([label ,label] [defn-num ,(~a defn-num)] [ref-num ,(~a ref-num)])))
+      `(footnote-reference ([label ,label]
+                            [defn-num ,(number->string defn-num)]
+                            [ref-num ,(number->string ref-num)])))
     (define/override (render-footnote-definition blocks label ref-count)
-      `(footnote-definition ([label ,label] [ref-count ,(~a ref-count)]) ,@blocks))
+      `(footnote-definition ([label ,label] [ref-count ,(number->string ref-count)]) ,@blocks))
     (super-new)))
 
 (define (string->punct-doc str metas packing #:who [who 'string->punct-doc])
   (define intermediate-doc (string->document str))
   (send (new cm/punct-render% [metas metas] [packing packing] [doc intermediate-doc] [who who])
         render-document))
-
 
 ;; Processes a list of elements into an punct document struct. If
 ;; extract-inline? is #t and the resulting doc contains only a single paragraph
@@ -129,17 +124,49 @@ after rendering a single document.
          x)
         x)))
 
+;; The attributes without the first (block "single"), or #f if there is none
+(define (remove-single-block-attr attrs)
+  (let loop ([attrs attrs])
+    (cond
+      [(not (pair? attrs)) #f]
+      [(and (attr-shaped? (car attrs))
+            (eq? (caar attrs) punct-block-attr)
+            (equal? (cadar attrs) punct-block-single))
+       (cdr attrs)]
+      [else
+       (define others (loop (cdr attrs)))
+       (and others (cons (car attrs) others))])))
+
+;; For '(paragraph (tag [[block "single"] attr ...] elem ...)): (values tag '[attr ...] '(elem ...)).
+;; Otherwise (values #f #f #f).
+(define (single-block-in-paragraph x)
+  (define elem (and (pair? (cdr x)) (null? (cddr x)) (cadr x)))
+  (define attrs
+    (and (pair? elem)
+         (symbol? (car elem))
+         (list? elem)
+         (pair? (cdr elem))
+         (list? (cadr elem))
+         (remove-single-block-attr (cadr elem))))
+  (if (and attrs (attrs? attrs))
+      (values (car elem) attrs (cddr elem))
+      (values #f #f #f)))
+
 ;; '(paragraph (tag [[block "single"]] "hi")) → '(tag "hi")
-(define (decode-single-blocks lst)
-  (let loop ([x lst])
-    (match x
-      [(list 'paragraph (list (? symbol? tag) (list-no-order (list 'block blocktype) (? attr? attrs) ...) elems ...))
-       #:when (equal? blocktype punct-block-single)
-       `(,tag ,@(if (null? attrs) '() (list attrs)) ,@(map decode-single-blocks elems))]
-      [(list* (? symbol? tag) (list (? attr? attrs) ...) elems)
-       `(,tag ,attrs ,@(map decode-single-blocks elems))]
-      [(list* (? symbol? tag) elems)
-       `(,tag ,@(map decode-single-blocks elems))]
-      [(? list?)
-       (map decode-single-blocks x)]
-      [_ x])))
+(define (decode-single-blocks x)
+  (cond
+    [(not (pair? x)) x]
+    [(not (list? x)) x]
+    [(symbol? (car x))
+     (define-values (tag attrs elems)
+       (if (eq? (car x) 'paragraph)
+           (single-block-in-paragraph x)
+           (values #f #f #f)))
+     (cond
+       [tag
+        (define decoded (map decode-single-blocks elems))
+        (if (null? attrs) (cons tag decoded) (list* tag attrs decoded))]
+       [(and (pair? (cdr x)) (attrs? (cadr x)))
+        (list* (car x) (cadr x) (map decode-single-blocks (cddr x)))]
+       [else (cons (car x) (map decode-single-blocks (cdr x)))])]
+    [else (map decode-single-blocks x)]))
