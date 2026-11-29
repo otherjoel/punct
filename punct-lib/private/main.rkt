@@ -13,6 +13,7 @@
                      syntax/kerncase
                      "constants.rkt")
          "../core.rkt"
+         "configure-runtime.rkt"
          "constants.rkt"
          "doc-runtime.rkt")
 
@@ -30,11 +31,14 @@
   (syntax-case stx ()
     [(_ marker (meta-kv ...) (extra-module ...) . body)
      (eq? (syntax-e #'marker) punct-source-marker)
-     (with-syntax ([doc punct-doc-id]
+     (with-syntax ([doc (datum->syntax stx punct-doc-id)]
                    [metas (datum->syntax stx punct-metas-id)]
                    [core (datum->syntax stx 'punct/core)]
                    [all-defined (datum->syntax stx '(all-defined-out))])
-       #'(#%module-begin
+       #'(#%plain-module-begin
+          (module configure-runtime '#%kernel
+            (#%require punct/private/configure-runtime)
+            (set-main-source! (#%variable-reference)))
           (require core extra-module ...)
           (provide all-defined)
           (define metas (hasheq meta-kv ...))
@@ -138,9 +142,9 @@
          [(null? forms)
           (with-syntax ([(expr ...) (map syntax-local-introduce (reverse (exprs+strs)))])
             #'(begin
-                (provide doc)
                 (define doc (finish-doc previous-metas (λ () (list expr ...))))
-                (set! metas (document-metas doc))))]
+                (set! metas (document-metas doc))
+                (show doc (#%variable-reference))))]
          [(string? (syntax-e (car forms)))
           (loop (cdr forms) exprs (cons (car forms) strs))]
          [else

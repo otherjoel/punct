@@ -3,16 +3,23 @@
 ; SPDX-License-Identifier: BlueOak-1.0.0
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
+;; These two bindings ensure that when a Punct source is run as the main module, its doc is
+;; displayed as output, but not otherwise. The configure-runtime submodule of a source (which is
+;; instantiated only for the main module, before the module itself) calls set-main-source!; the
+;; last expression in every source calls show.
 
-(require racket/pretty)
+(require racket/lazy-require)
 
-;; These two bindings are used in the reader to ensure that when an Interpunct
-;; is run as the top-level-module, its doc is displayed as output, but not
-;; otherwise.
-(provide current-top-path show)
+(lazy-require [racket/pretty (pretty-print)])
 
-(define current-top-path (make-parameter #f))
+(provide set-main-source! show)
 
-(define (show doc source-path)
-  (when (equal? source-path (current-top-path))
+(define main-source #f)
+
+(define (set-main-source! variable-reference)
+  (set! main-source (variable-reference->module-source variable-reference)))
+
+(define (show doc variable-reference)
+  (when (and main-source
+             (equal? main-source (variable-reference->module-source variable-reference)))
     (pretty-print doc)))

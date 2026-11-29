@@ -15,30 +15,31 @@
     (make-at-reader #:command-char punct-command-char
                     #:syntax? #t
                     #:inside? #t))
-  
+
+  ;; "/site/blog/first-post.md.rkt" → 'first-post.md
+  (define (module-name src)
+    (define-values (_base name _dir?)
+      (if (path? src) (split-path src) (values #f #f #f)))
+    (if (path? name)
+        (string->symbol (path->string (path-replace-extension name #"")))
+        'punct-source))
+
+  ;; The module's #%module-begin (see private/main.rkt) provides the document as `doc`
   (define (*read-syntax name inport)
     (port-count-lines! inport)
-    (define source-path
-      (format "~a" ((if (syntax? name) syntax-source values) name)))
+    (define source (if (syntax? name) (syntax-source name) name))
     (define extra-modules (read-line-modpaths name inport))
     (define meta-kvs
-      `(',punct-here-path-key ,source-path ,@(or (read-metas-block name inport) '())))
+      `(',punct-here-path-key ,(format "~a" source) ,@(or (read-metas-block name inport) '())))
     (define exprs (read-punct-syntax name inport))
 
     (strip-context
-     #`(module runtime-wrapper racket/base
-         (module configure-runtime racket/base
-           (require punct/private/configure-runtime)
-           (current-top-path #,source-path))
-         (module _punct-main punct/private/main
-           #,punct-source-marker
-           #,meta-kvs
-           #,extra-modules
-           #,@exprs)
-         (require '_punct-main (only-in punct/private/configure-runtime show))
-         (provide (all-from-out '_punct-main))
-         (show #,punct-doc-id #,source-path))))
-  
+     #`(module #,(module-name source) punct/private/main
+         #,punct-source-marker
+         #,meta-kvs
+         #,extra-modules
+         #,@exprs)))
+
   (define (get-info port src-mod src-line src-col src-pos)
     (λ (key default)
       (case key

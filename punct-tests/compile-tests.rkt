@@ -179,15 +179,6 @@
   (display-lines-to-file lines path #:exists 'truncate)
   path)
 
-(test-case "module+ in a source"
-  (with-sources (dir)
-    (define src
-      (write-source dir "modplus.rkt"
-                    "#lang punct"
-                    "Body"
-                    "•(module+ test (provide in-test) (define in-test \"ok\"))"))
-    (check-equal? (document-body (get-doc src)) '((paragraph "Body")))))
-
 (test-case "definitions in a source can use its metas"
   (with-sources (dir)
     (define src
@@ -208,6 +199,37 @@
     (check-equal? (dynamic-require src 'metas) (document-metas doc)
                   "the metas export has the metas that the body set")
     (check-false (current-metas) "the metas of a source are current only while it is evaluated")))
+
+(test-case "the forms of a source"
+  (with-sources (dir)
+    (define src
+      (write-source dir "forms.rkt"
+                    "#lang punct racket/string ; a comment"
+                    ""
+                    "•(define-syntax-rule (bold x) (list 'b x))"
+                    "Early: •later{x} •later-kw[#:pre \"k\"]{y} •later-var •bold{z}"
+                    ""
+                    "•(define (later . xs) `(em ,@xs))"
+                    "•(define (later-kw #:pre pre . xs) (apply string-append pre xs))"
+                    "•(define later-var \"var\")"
+                    "•(begin (define one 1) (define two 2))"
+                    "•(require racket/list)"
+                    "•(provide (rename-out [one uno]))"
+                    "•(struct point (x y))"
+                    "•(module+ test (provide body-in-test) (define body-in-test (document-body doc)))"
+                    "Sum: •(+ one two) •(first '(\"a\" \"b\")) •(string-upcase \"up\") •(point-x (point 7 8))"
+                    "•(define-element note aside§.info #:title \"N\")"
+                    ""
+                    "•note{Noted.}"))
+    (define expected
+      '((paragraph "Early: " (em "x") " ky var " (b "z"))
+        (paragraph "Sum: 3 a UP 7")
+        (aside ((title "N") (class "info")) "Noted.")))
+    (check-equal? (document-body (get-doc src)) expected)
+    (check-equal? (dynamic-require src 'uno) 1)
+    (check-equal? (dynamic-require src 'two) 2 "definitions are provided")
+    (check-equal? (dynamic-require `(submod ,src test) 'body-in-test) expected
+                  "module+ works in a source, and its body can use doc")))
 
 (test-case "a macro must be defined before its use"
   (with-sources (dir)
