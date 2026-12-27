@@ -6,6 +6,7 @@
 (require punct/core
          punct/fetch
          punct/parse
+         (only-in punct/private/constants punct-source-marker)
          punct/private/reader-utils
          racket/file
          racket/port
@@ -230,6 +231,28 @@
     (check-equal? (dynamic-require src 'two) 2 "definitions are provided")
     (check-equal? (dynamic-require `(submod ,src test) 'body-in-test) expected
                   "module+ works in a source, and its body can use doc")))
+
+(test-case "an import that conflicts with a punct/core name is an error"
+  (with-sources (dir)
+    (define (write-module name mod)
+      (define path (build-path dir name))
+      (call-with-output-file path (λ (out) (write mod out)))
+      path)
+    ;; The form that the reader makes from a source: see private/main.rkt
+    (define (punct-module extra-modules . body)
+      `(module source punct ,punct-source-marker () ,extra-modules ,@body))
+    (write-module "conflict.rkt"
+                  '(module conflict racket/base
+                     (provide set-meta)
+                     (define (set-meta . _) "not from punct/core")))
+    (define on-lang-line
+      (write-module "lang-line.rkt"
+                    (punct-module '("conflict.rkt") "Hi " '(set-meta 'a 1))))
+    (define in-body
+      (write-module "in-body.rkt"
+                    (punct-module '() '(require "conflict.rkt") "Hi " '(set-meta 'a 1))))
+    (check-exn #rx"identifier already required.*set-meta" (λ () (get-doc on-lang-line)))
+    (check-exn #rx"identifier already required.*set-meta" (λ () (get-doc in-body)))))
 
 (test-case "a macro must be defined before its use"
   (with-sources (dir)
