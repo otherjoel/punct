@@ -10,10 +10,10 @@
 ;; dependencies would be visited again for every source that is compiled, which more than
 ;; doubles the time to compile a source.
 
-(require "../core.rkt"
+(require punct/core
          racket/lazy-require)
 
-(lazy-require ["../parse.rkt" (parse-markup-elements)])
+(lazy-require [punct/parse (parse-markup-elements)])
 
 (provide begin-doc!
          finish-doc)

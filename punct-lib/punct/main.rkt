@@ -4,29 +4,31 @@
 
 ;; The module language, reader and indenter/color lexer for #lang punct
 ;;
-;; When the compilation manager compiles a module, it records each module that the new module
-;; requires, and for a dependency in a package like this one (a single collection in a directory
-;; that does not have the name of the collection) that takes about 3 ms, because it reads the
-;; package database again for each one. A Punct source thus depends on this file only: this
-;; module is its module language, and the submodules are its reader, punct/core, and the module that
-;; its configure-runtime submodule requires. See private/main.rkt for the module language itself.
+;; When the compilation manager compiles a module, it finds the collection path of each module that
+;; the new module requires. That is fast only if the path of the file ends with its collection path,
+;; as punct/main.rkt does here. If the files were in punct-lib/ itself (a package with a single
+;; collection), it would read the package database each time, which takes about 4 ms.
+;;
+;; A Punct source depends on this file only: this module is its module language, and the submodules
+;; are its reader, punct/core, and the module that its configure-runtime submodule requires. See
+;; private/main.rkt for the module language itself.
 
-(require "private/main.rkt")
+(require punct/private/main)
 
-(provide (all-from-out "private/main.rkt"))
+(provide (all-from-out punct/private/main))
 
 ;; punct/core for the body of a source, which requires it from here to add no dependency
 (module core racket/base
-  (require "core.rkt")
-  (provide (all-from-out "core.rkt")))
+  (require punct/core)
+  (provide (all-from-out punct/core)))
 
 (module main-source racket/base
-  (require "private/configure-runtime.rkt")
+  (require punct/private/configure-runtime)
   (provide set-main-source!))
 
 (module reader racket/base
-  (require "private/constants.rkt"
-           "private/reader-utils.rkt"
+  (require punct/private/constants
+           punct/private/reader-utils
            scribble/reader
            syntax/strip-context)
   (provide get-info (rename-out [*read-syntax read-syntax]))

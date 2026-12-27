@@ -14,13 +14,13 @@
 ;; all of them are visited again for every source that is compiled. See the note in
 ;; doc-runtime.rkt before adding a dependency here.
 
-(require (for-syntax racket/base
-                     syntax/kerncase
-                     "constants.rkt")
-         "../core.rkt"
-         "configure-runtime.rkt"
-         "constants.rkt"
-         "doc-runtime.rkt")
+(require (for-syntax punct/private/constants
+                     racket/base
+                     syntax/kerncase)
+         punct/core
+         punct/private/configure-runtime
+         punct/private/constants
+         punct/private/doc-runtime)
 
 (provide punct-debug
          (except-out (all-from-out racket/base) #%module-begin)

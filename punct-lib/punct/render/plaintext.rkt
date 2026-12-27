@@ -5,13 +5,11 @@
 
 ;; Renders punct documents to plain text
 
-(require "base.rkt"
-         net/uri-codec
+(require punct/render/base
          racket/class
          racket/format
          racket/list
-         racket/string
-         (only-in xml xexpr->string))
+         racket/string)
 
 (provide doc->plaintext
          make-plaintext-fallback)

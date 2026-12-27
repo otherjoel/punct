@@ -5,12 +5,12 @@
 
 ;; Parsing utility functions for #lang punct
 
-(require "doc.rkt"
-         commonmark
+(require commonmark
          commonmark/private/render
-         "private/constants.rkt"
-         "private/pack.rkt"
-         "private/element-base.rkt"
+         punct/doc
+         punct/private/constants
+         punct/private/element-base
+         punct/private/pack
          racket/class
          racket/list)
 

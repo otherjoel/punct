@@ -15,7 +15,7 @@
                      racket/match
                      (only-in xml xexpr? xexpr->string)])
 
-@(require scribble/examples "tools.rkt")
+@(require punct/tools scribble/examples)
 @(define ev (sandbox))
 @(ev '(require punct/doc punct/parse punct/element))
 

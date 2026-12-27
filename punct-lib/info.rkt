@@ -1,10 +1,9 @@
 #lang info
 
-(define collection "punct")
+(define collection 'multi)
 (define version "1.6")
 (define pkg-desc "implementation part of \"punct\"")
 (define license 'LicenseRef-CreatorCxn-1.0)
-(define install-collection "private/install.rkt")
 
 (define deps '("at-exp-lib"
                "commonmark-lib"

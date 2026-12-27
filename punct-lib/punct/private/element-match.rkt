@@ -7,7 +7,7 @@
 ;; which depends on that module, does not also depend on racket/match.
 
 (require (for-syntax racket/base)
-         "element-base.rkt"
+         punct/private/element-base
          racket/match)
 
 (provide element element*)

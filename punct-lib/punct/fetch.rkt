@@ -1,7 +1,7 @@
 #lang racket/base
 
-(require "doc.rkt"
-         "private/reader-utils.rkt"
+(require punct/doc
+         punct/private/reader-utils
          racket/match)
 
 (provide get-doc

@@ -3,8 +3,8 @@
 ; SPDX-License-Identifier: BlueOak-1.0.0
 ; This file is licensed under the Blue Oak Model License 1.0.0.
 
-(require "constants.rkt"
-         "element-base.rkt")
+(require punct/private/constants
+         punct/private/element-base)
 
 #| Flatpacking
 

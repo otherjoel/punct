@@ -11,15 +11,15 @@
 ;; of every source.
 
 (require (for-syntax racket/base)
-         "doc.rkt"
-         "private/element-base.rkt"
-         "private/element-function.rkt")
+         punct/doc
+         punct/private/element-base
+         punct/private/element-function)
 
 (provide ref-attr
          default-element-function
          define-element
          (all-defined-out)
-         (all-from-out "doc.rkt"))
+         (all-from-out punct/doc))
 
 (define current-metas (make-parameter #f))
 
