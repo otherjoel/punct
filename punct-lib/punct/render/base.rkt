@@ -3,9 +3,9 @@
 (require (for-syntax racket/base
                      racket/string
                      syntax/parse)
-         "../private/element-base.rkt"
-         "../private/element-match.rkt"
-         "../doc.rkt"
+         punct/doc
+         punct/private/element-base
+         punct/private/element-match
          racket/class
          racket/match)
 

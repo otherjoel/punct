@@ -1,8 +1,8 @@
 #lang racket/base
 
-(require "private/element-base.rkt"
-         "private/element-function.rkt"
-         "private/element-match.rkt")
+(require punct/private/element-base
+         punct/private/element-function
+         punct/private/element-match)
 
 (provide default-element-function
          define-element

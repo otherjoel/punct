@@ -2,7 +2,7 @@
 
 ; SPDX-License-Identifier: BlueOak-1.0.0
 ; This file is licensed under the Blue Oak Model License 1.0.0.
-(require "private/element-base.rkt")
+(require punct/private/element-base)
 
 (provide (struct-out document) block-element? inline-element?)
 

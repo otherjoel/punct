@@ -7,8 +7,8 @@
 
 (require (for-syntax racket/base
                      syntax/parse)
-         "base.rkt"
-         "../doc.rkt"
+         punct/doc
+         punct/render/base
          racket/class
          racket/format
          racket/match

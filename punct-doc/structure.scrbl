@@ -8,7 +8,7 @@
                      racket/contract/base
                      (only-in xml xexpr?)])
 
-@(require scribble/examples "tools.rkt")
+@(require punct/tools scribble/examples)
 @(define ev (sandbox))
 @(ev '(require punct/doc punct/parse punct/element))
 

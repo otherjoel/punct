@@ -10,8 +10,8 @@
 ;;
 ;; syntax-color is loaded dynamically so that punct-lib does not depend on it.
 
-(require racket/port
-         "constants.rkt")
+(require punct/private/constants
+         racket/port)
 
 (provide punct-color-lexer)
 

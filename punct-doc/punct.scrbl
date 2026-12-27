@@ -2,7 +2,7 @@
 
 @(require [for-label commonmark
                      (only-in xml xexpr?)]
-          "tools.rkt")
+          punct/tools)
 
 @title[#:style '(toc)]{Punct: CommonMark + Racket}
 @author{@elem{Joel Dueck (@hyperlink["https://joeldueck.com"]{@tt{joeldueck.com}})}}

@@ -7,7 +7,7 @@
 ;; compile time (through punct/core): see the note in element-base.rkt before adding a dependency.
 
 (require (for-syntax racket/base)
-         "element-base.rkt"
+         punct/private/element-base
          racket/string)
 
 (provide default-element-function

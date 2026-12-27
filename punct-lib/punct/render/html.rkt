@@ -7,8 +7,8 @@
 
 (require (for-syntax racket/base
                      syntax/parse)
-         "base.rkt"
          net/uri-codec
+         punct/render/base
          racket/class
          racket/format
          racket/list

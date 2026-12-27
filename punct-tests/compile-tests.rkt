@@ -10,7 +10,6 @@
          punct/private/reader-utils
          racket/file
          racket/port
-         racket/string
          rackunit)
 
 ;; ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
